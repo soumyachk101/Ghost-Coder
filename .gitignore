@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+venv_stable/
+.venv/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ghost-Coder runtime data (stored in ~/.ghost_coder and ~/.ghost_logs)
+# These are NOT in this repo, but just in case:
+chroma_data/
+*.pkl
+
+# Node (if frontend ever uses npm)
+node_modules/
+package-lock.json
+
+# Ollama models (pulled at runtime)
+models/
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local

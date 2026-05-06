@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghost-Coder Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body class="dark-mode">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <span class="ghost-icon">👻</span>
+                <span class="logo-text">GHOST_CODER</span>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-view="timeline">
+                    <span class="icon">🕒</span> Timeline
+                </li>
+                <li data-view="search">
+                    <span class="icon">🔍</span> Search
+                </li>
+                <li data-view="settings">
+                    <span class="icon">⚙️</span> Settings
+                </li>
+            </ul>
+            <div class="system-status">
+                <div class="status-item">
+                    <span class="status-dot green"></span>
+                    <span class="status-label">API: Online</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-dot green"></span>
+                    <span class="status-label">LLM: Ready</span>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="content">
+            <header class="view-header">
+                <h1 id="view-title">Terminal Timeline</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" id="btn-search-trigger">⌘K Search</button>
+                </div>
+            </header>
+
+            <div id="view-timeline" class="view">
+                <div class="timeline-container" id="timeline-list">
+                    <!-- Timeline items will be injected here -->
+                    <div class="timeline-empty">
+                        <p>No memories recorded yet. Start typing in your terminal!</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-search" class="view hidden">
+                <div class="search-overlay">
+                    <div class="search-box">
+                        <input type="text" id="search-input" placeholder="Search memories (e.g. 'that docker error')..." autofocus>
+                        <div class="search-hints">
+                            <span><b>ENTER</b> to search</span>
+                            <span><b>ESC</b> to close</span>
+                        </div>
+                    </div>
+                    <div class="search-results" id="search-results-list">
+                        <!-- Results will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-settings" class="view hidden">
+                <div class="settings-grid">
+                    <section class="settings-card">
+                        <h2>System Configuration</h2>
+                        <div class="form-group">
+                            <label>Embedding Model</label>
+                            <input type="text" value="all-MiniLM-L6-v2" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label>Ollama Endpoint</label>
+                            <input type="text" value="http://localhost:11434" disabled>
+                        </div>
+                    </section>
+                    <section class="settings-card dangerous">
+                        <h2>Data Management</h2>
+                        <p>Warning: This action cannot be undone.</p>
+                        <button class="btn btn-danger" id="btn-purge">Purge All Memories</button>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Fix-It Modal -->
+    <div id="modal-fixit" class="modal hidden">
+        <div class="modal-content">
+            <header class="modal-header">
+                <h3>⚡ Fix-It Reasoning</h3>
+                <button class="modal-close">&times;</button>
+            </header>
+            <div class="modal-body">
+                <div id="fixit-loader" class="hidden">Analyzing...</div>
+                <div id="fixit-response" class="typewriter"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

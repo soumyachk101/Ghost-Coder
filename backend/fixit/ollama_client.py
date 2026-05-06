@@ -1,56 +1,45 @@
 import httpx
 import json
 import logging
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Optional
 
-logger = logging.getLogger("ghost-coder")
+logger = logging.getLogger("ghost-coder.fixit")
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
+DEFAULT_MODEL = "deepseek-coder-v2"
 
-FIXIT_PROMPT_TEMPLATE = """
-You are Ghost-Coder, a terminal intelligence expert. 
-The user ran a command that failed. Analyze the context and provide a concise fix.
 
-CONTEXT:
-Command: {command}
-Exit Code: {exit_code}
-Error Output: {error_output}
-
-INSTRUCTION:
-1. Explain why it failed in one sentence.
-2. Provide the exact command to fix it.
-3. Suggest a preventative measure if applicable.
-
-RESPONSE:
-"""
-
-async def stream_fixit_reasoning(command: str, exit_code: int, error_output: str) -> AsyncGenerator[str, None]:
-    prompt = FIXIT_PROMPT_TEMPLATE.format(
-        command=command,
-        exit_code=exit_code,
-        error_output=error_output
-    )
-    
-    payload = {
-        "model": "deepseek-coder-v2",
-        "prompt": prompt,
-        "stream": True
-    }
-    
+async def stream_ollama(prompt: str, model: str = DEFAULT_MODEL) -> AsyncGenerator[str, None]:
+    """Stream raw token chunks from Ollama."""
+    payload = {"model": model, "prompt": prompt, "stream": True}
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with httpx.AsyncClient(timeout=120.0) as client:
             async with client.stream("POST", OLLAMA_URL, json=payload) as response:
                 if response.status_code != 200:
                     yield f"Error: Ollama returned {response.status_code}"
                     return
-                
                 async for line in response.aiter_lines():
-                    if line:
+                    if not line:
+                        continue
+                    try:
                         chunk = json.loads(line)
-                        if "response" in chunk:
-                            yield chunk["response"]
-                        if chunk.get("done"):
-                            break
+                    except json.JSONDecodeError:
+                        continue
+                    if "response" in chunk:
+                        yield chunk["response"]
+                    if chunk.get("done"):
+                        break
     except Exception as e:
         logger.error(f"Ollama streaming failed: {e}")
-        yield f"Error: Could not connect to Ollama. Ensure it is running at {OLLAMA_URL}"
+        yield f"\n\n[error] Could not reach Ollama at {OLLAMA_URL}: {e}"
+
+
+async def stream_fixit_reasoning(
+    prompt: str,
+    model: str = DEFAULT_MODEL,
+) -> AsyncGenerator[str, None]:
+    """SSE-formatted stream of fix-it reasoning."""
+    async for chunk in stream_ollama(prompt, model=model):
+        # SSE: each event is `data: <json>\n\n`
+        yield f"data: {json.dumps({'token': chunk})}\n\n"
+    yield f"data: {json.dumps({'done': True})}\n\n"

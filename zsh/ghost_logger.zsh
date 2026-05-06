@@ -1,6 +1,8 @@
 # ─── Ghost-Coder Logger ────────────────────────────────────────────
 GHOST_LOG_DIR="$HOME/.ghost_logs"
 GHOST_LOG_FILE="$GHOST_LOG_DIR/session.log"
+# Resolve repo root (directory containing this file's parent)
+GHOST_REPO_DIR="${GHOST_REPO_DIR:-$(cd "$(dirname "${(%):-%x}")/.." 2>/dev/null && pwd)}"
 GHOST_SESSION_ID=$(uuidgen | tr '[:upper:]' '[:lower:]' | cut -c1-12)
 GHOST_CMD_START=0
 
@@ -70,7 +72,7 @@ ghost() {
     record) curl -s -X POST "http://localhost:8000/audio/start" > /dev/null && echo "🎙 Recording... (ghost stop to finish)" ;;
     stop)   curl -s -X POST "http://localhost:8000/audio/stop"  > /dev/null && echo "✅ Recording saved and queued." ;;
     search) open "http://localhost:8000" ;;
-    purge)  bash "$HOME/.ghost_coder/scripts/purge.sh" ;;
+    purge)  bash "${GHOST_REPO_DIR:-$HOME/.ghost_coder}/scripts/purge.sh" ;;
     status) curl -s "http://localhost:8000/health" | python3 -m json.tool ;;
     *)      echo "Usage: ghost [record|stop|search|purge|status]" ;;
   esac

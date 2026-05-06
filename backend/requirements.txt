@@ -11,4 +11,4 @@ python-multipart==0.0.9
 pillow==10.3.0
 sounddevice==0.4.6
 soundfile==0.12.1
-# openai-whisper==20231117
+openai-whisper==20231117

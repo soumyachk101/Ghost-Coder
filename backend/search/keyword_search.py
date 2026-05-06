@@ -46,6 +46,18 @@ class BM25Index:
         results = sorted(zip(self.doc_ids, scores), key=lambda x: x[1], reverse=True)
         return results[:top_k]
 
+    def clear(self):
+        """Wipes all documents from the index and removes the persisted file."""
+        self.doc_ids = []
+        self.corpus = []
+        self.bm25 = None
+        try:
+            if self.index_path.exists():
+                self.index_path.unlink()
+        except Exception as e:
+            logger.error(f"Failed to remove BM25 index file: {e}")
+        logger.info("🗑️ BM25 index cleared.")
+
     def save(self):
         try:
             self.index_path.parent.mkdir(parents=True, exist_ok=True)

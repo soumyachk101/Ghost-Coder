@@ -22,8 +22,8 @@ echo "🐚 Adding Zsh hook to ~/.zshrc..."
 HOOK_FILE="$(pwd)/zsh/ghost_logger.zsh"
 if ! grep -q "Ghost-Coder Logger" ~/.zshrc; then
     echo "" >> ~/.zshrc
-    echo "source $HOOK_FILE" >> ~/.zshrc
-    echo "✅ Added 'source $HOOK_FILE' to ~/.zshrc"
+    echo "source \"$HOOK_FILE\"" >> ~/.zshrc
+    echo "✅ Added 'source \"$HOOK_FILE\"' to ~/.zshrc"
 else
     echo "ℹ️ Zsh hook already present in ~/.zshrc"
 fi

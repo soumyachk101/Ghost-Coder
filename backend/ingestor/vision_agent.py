@@ -4,21 +4,24 @@ import base64
 import logging
 from pathlib import Path
 
+from config import CONFIG
+
 logger = logging.getLogger("ghost-coder")
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_URL = CONFIG["ollama_base_url"] + "/api/generate"
+VISION_MODEL = CONFIG["vision_model"]
 
 async def describe_error_screenshot(image_path: Path) -> str:
     """Uses Moondream via Ollama to describe the terminal error in a screenshot."""
     if not image_path.exists():
         return "Screenshot not found."
-    
+
     try:
         with open(image_path, "rb") as f:
             img_base64 = base64.b64encode(f.read()).decode('utf-8')
-        
+
         payload = {
-            "model": "moondream",
+            "model": VISION_MODEL,
             "prompt": "What terminal error or message is shown in this image? Summarize it concisely.",
             "images": [img_base64],
             "stream": False

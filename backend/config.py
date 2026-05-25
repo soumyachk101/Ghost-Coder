@@ -3,14 +3,15 @@ from pathlib import Path
 import json
 import os
 
-HOME = Path.home()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = PROJECT_ROOT / ".ghost_data"
 
 DEFAULTS = {
-    "log_file": str(HOME / ".ghost_logs" / "session.log"),
-    "chroma_path": str(HOME / ".ghost_coder" / "chroma"),
-    "screenshot_dir": str(HOME / ".ghost_logs" / "screenshots"),
-    "audio_dir": str(HOME / ".ghost_logs" / "audio"),
-    "bm25_path": str(HOME / ".ghost_coder" / "bm25_index.pkl"),
+    "log_file": str(DATA_DIR / "logs" / "session.log"),
+    "chroma_path": str(DATA_DIR / "chroma"),
+    "screenshot_dir": str(DATA_DIR / "screenshots"),
+    "audio_dir": str(DATA_DIR / "audio"),
+    "bm25_path": str(DATA_DIR / "bm25_index.pkl"),
     "embedding_model": "all-MiniLM-L6-v2",
     "whisper_model": "tiny.en",
     "ollama_base_url": "http://localhost:11434",
@@ -25,7 +26,7 @@ DEFAULTS = {
     "fastapi_port": 8000,
 }
 
-CONFIG_PATH = HOME / ".ghost_coder" / "config.json"
+CONFIG_PATH = Path.home() / ".ghost_coder" / "config.json"
 
 
 def load_config() -> dict:

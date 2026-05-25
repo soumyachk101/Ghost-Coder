@@ -5,8 +5,7 @@ All routes, ChromaDB integration, and model interfaces.
 
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import StreamingResponse, RedirectResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional, Any
@@ -21,6 +20,7 @@ from pipeline.chroma_client import ChromaMemoryClient
 from pipeline.audio_transcriber import transcribe_audio
 from ingestor.screenshot_trigger import capture_screenshot
 from ingestor.log_watcher import start_log_watcher
+from ingestor.queue_processor import start_queue_processor
 from ingestor.audio_recorder import AudioRecorder
 from ingestor.vision_agent import describe_error_screenshot
 from search.keyword_search import BM25Index
@@ -28,6 +28,7 @@ from search.hybrid_ranker import reciprocal_rank_fusion
 from fixit.ollama_client import stream_fixit_reasoning
 from fixit.context_retriever import fetch_past_successes
 from fixit.prompt_builder import build_fixit_prompt
+from config import CONFIG
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ghost-coder")
@@ -38,11 +39,11 @@ embedder: Optional[TextEmbedder] = None
 bm25_index: Optional[BM25Index] = None
 audio_recorder: AudioRecorder = AudioRecorder()
 log_observer: Optional[Any] = None
+queue_observer: Optional[Any] = None
 
-CHROMA_PATH = Path.home() / ".ghost_coder" / "chroma"
-LOG_FILE = Path.home() / ".ghost_logs" / "session.log"
-BM25_PATH = Path.home() / ".ghost_coder" / "bm25_index.pkl"
-CONFIG_PATH = Path.home() / ".ghost_coder" / "config.json"
+CHROMA_PATH = Path(CONFIG["chroma_path"])
+LOG_FILE = Path(CONFIG["log_file"])
+BM25_PATH = Path(CONFIG["bm25_path"])
 
 # ── Request/Response Models ───────────────────────────────────────────
 class LogEntry(BaseModel):
@@ -78,7 +79,7 @@ class FixItRequest(BaseModel):
 # ── Lifespan ──────────────────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global embedder, memory_client, log_observer, bm25_index
+    global embedder, memory_client, log_observer, bm25_index, queue_observer
     logger.info("🚀 Starting Ghost-Coder Backend...")
 
     CHROMA_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -99,6 +100,9 @@ async def lifespan(app: FastAPI):
         logger.info("Starting Log Watcher...")
         log_observer = start_log_watcher(LOG_FILE, "http://127.0.0.1:8000")
 
+        logger.info("Starting Queue Processor...")
+        queue_observer = start_queue_processor("http://127.0.0.1:8000")
+
         logger.info("✅ Core components loaded.")
     except Exception as e:
         logger.error(f"❌ Initialization failed: {e}")
@@ -108,6 +112,9 @@ async def lifespan(app: FastAPI):
     if log_observer:
         log_observer.stop()
         log_observer.join()
+    if queue_observer:
+        queue_observer.stop()
+        queue_observer.join()
     logger.info("Stopping Ghost-Coder Backend...")
 
 
@@ -120,14 +127,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Serve Frontend
-frontend_path = Path(__file__).parent.parent / "frontend"
-app.mount("/dashboard", StaticFiles(directory=str(frontend_path), html=True), name="frontend")
-
-
 @app.get("/")
 async def root():
-    return RedirectResponse(url="/dashboard/index.html")
+    return {"name": "Ghost-Coder API", "version": "1.0.0", "dashboard": "http://localhost:3000"}
 
 
 # ── Health & Stats ───────────────────────────────────────────────────
@@ -376,6 +378,18 @@ async def search(req: SearchRequest):
         "total_memories": memory_client.collection.count(),
         "query_time_ms": int((time.time() - start) * 1000),
     }
+
+
+# ── Screenshots ─────────────────────────────────────────────────────
+@app.get("/screenshots/{filename}")
+async def get_screenshot(filename: str):
+    screenshot_dir = Path(CONFIG["screenshot_dir"])
+    file_path = (screenshot_dir / filename).resolve()
+    if not str(file_path).startswith(str(screenshot_dir.resolve())):
+        raise HTTPException(status_code=400, detail="Invalid path")
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Screenshot not found")
+    return FileResponse(str(file_path), media_type="image/png")
 
 
 # ── Fix-It (SSE stream) ──────────────────────────────────────────────

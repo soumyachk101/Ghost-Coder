@@ -3,12 +3,14 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 import logging
 
+from config import CONFIG
+
 logger = logging.getLogger("ghost-coder.pipeline")
 
 class ChromaMemoryClient:
     def __init__(self, path: Optional[Path] = None):
         if path is None:
-            path = Path.home() / ".ghost_coder" / "chroma"
+            path = Path(CONFIG["chroma_path"])
         
         self.path = path
         self.client = chromadb.PersistentClient(

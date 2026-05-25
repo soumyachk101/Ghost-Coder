@@ -4,6 +4,7 @@ const API_BASE = window.location.origin;
 // State
 let currentView = "timeline";
 let memoriesById = {};
+let fixitBuffer = "";
 
 // DOM Elements
 const views = {
@@ -128,6 +129,21 @@ function escapeHtml(s) {
         .replace(/"/g, "&quot;");
 }
 
+function renderMarkdown(text) {
+    const parts = text.split(/(```[\w]*\n?[\s\S]*?```)/g);
+    return parts.map((part, i) => {
+        if (i % 2 === 1) {
+            const code = part.replace(/^```[\w]*\n?/, "").replace(/```$/, "");
+            return `<pre><code>${escapeHtml(code)}</code></pre>`;
+        }
+        return escapeHtml(part)
+            .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+            .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/^#{1,3} (.+)$/gm, "<strong>$1</strong>")
+            .replace(/\n/g, "<br>");
+    }).join("");
+}
+
 function renderTimeline(items) {
     if (items.length === 0) {
         timelineList.innerHTML = `<div class="timeline-empty"><p>No memories recorded yet. Start typing in your terminal!</p></div>`;
@@ -244,6 +260,7 @@ async function triggerFixIt(memId) {
     const md = mem.metadata || {};
     fixitModal.classList.remove("hidden");
     fixitResponseEl.textContent = "";
+    fixitBuffer = "";
     fixitLoaderEl.classList.remove("hidden");
     fixitLoaderEl.textContent = "Analyzing...";
 
@@ -282,8 +299,14 @@ async function triggerFixIt(memId) {
                 const json = line.slice(5).trim();
                 try {
                     const obj = JSON.parse(json);
-                    if (obj.token) fixitResponseEl.textContent += obj.token;
-                    if (obj.done) return;
+                    if (obj.token) {
+                        fixitBuffer += obj.token;
+                        fixitResponseEl.textContent = fixitBuffer;
+                    }
+                    if (obj.done) {
+                        fixitResponseEl.innerHTML = renderMarkdown(fixitBuffer);
+                        return;
+                    }
                 } catch {
                     // skip bad chunk
                 }
@@ -314,8 +337,21 @@ function setupSettings() {
 
 // Modal
 function setupModal() {
-    document.querySelector(".modal-close").onclick = () => fixitModal.classList.add("hidden");
+    const closeBtn = document.querySelector(".modal-close");
+    closeBtn.onclick = () => fixitModal.classList.add("hidden");
     fixitModal.addEventListener("click", (e) => {
         if (e.target === fixitModal) fixitModal.classList.add("hidden");
     });
+
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "btn btn-sm";
+    copyBtn.textContent = "Copy";
+    copyBtn.style.cssText = "margin-left:8px;padding:4px 12px;";
+    copyBtn.addEventListener("click", () => {
+        navigator.clipboard.writeText(fixitBuffer).then(() => {
+            copyBtn.textContent = "✓ Copied";
+            setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+        });
+    });
+    closeBtn.parentNode.insertBefore(copyBtn, closeBtn.nextSibling);
 }

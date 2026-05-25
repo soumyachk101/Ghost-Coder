@@ -64,7 +64,7 @@ Your terminal forgets. `~/.zsh_history` is a flat text file with no semantic und
 | 👁 **Vision agent** auto-captures screen on non-zero exit | macOS `screencapture` + `moondream` | ✅ |
 | 🎙 **Voice notes** with offline transcription | `sounddevice` + `openai-whisper` (`tiny.en`) | ✅ |
 | 🐚 **Zero-overhead Zsh hooks** (preexec / precmd) | Native zsh, no daemon overhead | ✅ |
-| 🖥 **Glassmorphic dashboard** with live timeline + ⌘K search | Vanilla JS / CSS, served by FastAPI | ✅ |
+| 🖥 **Dark dashboard** — live timeline, ⌘K search, streaming Fix-It modal | Next.js 14 · App Router · Tailwind CSS (port 3000) | ✅ |
 | 🔒 **Sensitive command filtering** (regex deny-list) | Configurable in `ghost_logger.zsh` | ✅ |
 | 💾 **Persistent vector store** survives restarts | ChromaDB HNSW (cosine) | ✅ |
 | 🚫 **Zero network egress** — verifiable | All inference + storage local | ✅ |
@@ -97,9 +97,10 @@ Your terminal forgets. `~/.zsh_history` is a flat text file with no semantic und
 │   └──────────────┘                                └────────────────┘    │
 │                                                                         │
 │                         ┌──────────────────┐                            │
-│                         │   DASHBOARD UI   │ ◀── /dashboard             │
-│                         │   ⌘K · timeline  │                            │
-│                         │   · Fix-It modal │                            │
+│                         │  NEXT.JS 14 UI   │ ◀── :3000                  │
+│                         │  App Router ·    │                            │
+│                         │  ⌘K · timeline   │                            │
+│                         │  · Fix-It modal  │                            │
 │                         └──────────────────┘                            │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -152,25 +153,29 @@ chmod +x SETUP.sh
 ```
 
 The setup script will:
-1. Create `~/.ghost_coder/` and `~/.ghost_logs/` (chmod 700)
+1. Create `.ghost_data/` inside the project root (logs, queue, screenshots, audio)
 2. Install Python dependencies into the active venv
-3. Pull `deepseek-coder-v2` (8.9 GB) and `moondream` (1.7 GB) via Ollama
-4. Append the Zsh hook to `~/.zshrc`
+3. Install Node.js dependencies for the Next.js frontend
+4. Pull `deepseek-coder-v2` (8.9 GB) and `moondream` (1.7 GB) via Ollama
+5. Append the Zsh hook to `~/.zshrc`
 
 ### Run
 
 ```bash
-# Start backend (serves API on :8000 + dashboard at /dashboard)
+# Terminal 1 — FastAPI backend (API on :8000)
 cd backend && python3 main.py
+
+# Terminal 2 — Next.js dashboard (UI on :3000)
+cd frontend && npm run dev
 ```
 
 Open a **new terminal tab** (to load the Zsh hooks) and start working normally. Every command is captured, embedded, and queryable in seconds.
 
 ### Access
 
-- **Dashboard:** http://localhost:8000
+- **Dashboard:** http://localhost:3000
 - **Health:** http://localhost:8000/health
-- **Stats:** http://localhost:8000/stats
+- **API:** http://localhost:8000
 
 ---
 
@@ -178,7 +183,7 @@ Open a **new terminal tab** (to load the Zsh hooks) and start working normally. 
 
 | Command | Description |
 |---|---|
-| `ghost search` | Open dashboard in browser |
+| `ghost search` | Open Next.js dashboard (localhost:3000) in browser |
 | `ghost status` | Pretty-print backend health |
 | `ghost record` | Begin offline voice note |
 | `ghost stop` | End recording → Whisper → embed |
@@ -221,7 +226,7 @@ curl -s -X POST http://localhost:8000/search \
         "exit_code": 1,
         "cwd": "/Users/arjun/projects/myapp",
         "modality": "hybrid",
-        "screenshot_path": "/Users/arjun/.ghost_logs/screenshots/20260430_091422_error.png",
+        "screenshot_path": "/Users/arjun/Ghost-Coder/.ghost_data/screenshots/20260430_091422_error.png",
         "image_description": "Terminal showing: network ghost_default not found"
       },
       "score": 0.0312
@@ -256,6 +261,12 @@ data: {"done": true}
 Ghost-Coder/
 ├── SETUP.sh                          # One-command bootstrap
 ├── README.md
+├── .ghost_data/                      # Runtime data (gitignored)
+│   ├── logs/session.log              # JSONL command log
+│   ├── queue/                        # File-based ingest queue
+│   ├── screenshots/                  # Error screenshots (PNG)
+│   └── audio/                        # Voice note WAVs
+│
 ├── Docs/
 │   ├── prd.md                        # Product Requirements
 │   ├── trd.md                        # Technical Requirements
@@ -264,49 +275,71 @@ Ghost-Coder/
 │   └── uiux.md
 │
 ├── backend/
-│   ├── main.py                       # FastAPI app + lifespan + routes
-│   ├── config.py                     # Centralized config (~/.ghost_coder/config.json)
+│   ├── main.py                       # FastAPI app + lifespan + all routes
+│   ├── config.py                     # Centralized CONFIG dict + data paths
 │   ├── requirements.txt
 │   │
 │   ├── pipeline/
-│   │   ├── text_embedder.py          # MiniLM on MPS / CPU
-│   │   ├── chroma_client.py          # Persistent HNSW (cosine)
+│   │   ├── text_embedder.py          # MiniLM-L6-v2 on MPS / CPU
+│   │   ├── chroma_client.py          # Persistent HNSW (cosine, 384-dim)
+│   │   ├── image_processor.py        # moondream image description via Ollama
 │   │   └── audio_transcriber.py      # Whisper tiny.en (lazy-loaded)
 │   │
 │   ├── ingestor/
 │   │   ├── log_watcher.py            # watchdog → /ingest/log
-│   │   ├── screenshot_trigger.py     # macOS screencapture
-│   │   ├── vision_agent.py           # moondream image → text
+│   │   ├── queue_processor.py        # File-based queue watchdog (background)
+│   │   ├── screenshot_trigger.py     # macOS screencapture on error
+│   │   ├── vision_agent.py           # moondream image → text description
 │   │   └── audio_recorder.py         # sounddevice → WAV
 │   │
 │   ├── search/
 │   │   ├── keyword_search.py         # BM25Okapi index (pickled)
-│   │   └── hybrid_ranker.py          # Reciprocal Rank Fusion
+│   │   ├── vector_search.py          # ChromaDB cosine similarity search
+│   │   ├── hybrid_ranker.py          # Reciprocal Rank Fusion (k=60)
+│   │   └── explainer.py              # One-line LLM relevance explanation
 │   │
 │   └── fixit/
 │       ├── ollama_client.py          # SSE stream from Ollama
 │       ├── context_retriever.py      # Past-success retrieval (exit_code=0)
 │       └── prompt_builder.py         # Few-shot prompt assembly
 │
-├── frontend/
-│   ├── index.html                    # Glassmorphic shell
-│   ├── style.css                     # Dark theme + animations
-│   └── app.js                        # Timeline · Search · Fix-It SSE · ⌘K
+├── frontend/                         # Next.js 14 App Router dashboard
+│   ├── app/
+│   │   ├── layout.tsx                # Root layout + NavSidebar
+│   │   ├── globals.css               # Tailwind base + dark theme tokens
+│   │   ├── page.tsx                  # Timeline page (/ route)
+│   │   ├── search/page.tsx           # Hybrid search page (/search)
+│   │   └── settings/page.tsx         # Health, audio controls, danger zone
+│   ├── components/
+│   │   ├── NavSidebar.tsx            # Sidebar with active-route highlight
+│   │   ├── ResultCard.tsx            # Memory card (command, exit code, badges)
+│   │   ├── TimelineView.tsx          # Auto-refresh memory timeline
+│   │   ├── SearchBar.tsx             # ⌘K focus · Enter to search
+│   │   ├── FixItModal.tsx            # SSE streaming Fix-It modal + copy button
+│   │   ├── ScreenshotThumb.tsx       # Expandable error screenshot
+│   │   └── AudioPlayer.tsx           # Whisper transcript display
+│   ├── lib/
+│   │   ├── api.ts                    # Typed API client (fetch + SSE)
+│   │   └── types.ts                  # Shared TypeScript interfaces
+│   ├── next.config.mjs
+│   ├── tailwind.config.ts
+│   ├── tsconfig.json
+│   └── package.json
 │
 ├── zsh/
-│   └── ghost_logger.zsh              # preexec / precmd hooks
+│   └── ghost_logger.zsh              # preexec / precmd hooks + ghost CLI
 │
 └── scripts/
-    ├── setup_dirs.sh                 # mkdir + chmod 700
+    ├── setup_dirs.sh                 # mkdir .ghost_data subdirs
     ├── install_models.sh             # ollama pull
-    └── purge.sh                      # API-first data wipe
+    └── purge.sh                      # API-first full data wipe
 ```
 
 ---
 
 ## ⚙️ Configuration
 
-Override defaults at `~/.ghost_coder/config.json`:
+Override defaults at `~/.ghost_coder/config.json` (created on first run if absent):
 
 ```json
 {
@@ -345,10 +378,10 @@ Edit `GHOST_EXCLUDE_PATTERNS` in `zsh/ghost_logger.zsh`. Defaults already strip:
 ## 🔒 Privacy Guarantees
 
 - **Zero network egress.** All inference (embeddings, vision, LLM, transcription) runs locally. Verify with `lsof -i -P` while idle.
-- **Restrictive permissions.** `~/.ghost_coder/` and `~/.ghost_logs/` are `chmod 700`.
+- **Local data only.** All runtime data lives in `.ghost_data/` inside the project directory, never in a system-wide location.
 - **Sensitive command filtering.** Regex deny-list in the Zsh hook prevents secrets from ever hitting disk.
 - **Audio auto-purge.** WAVs are deleted after Whisper transcription (configurable).
-- **One-command nuke.** `ghost purge` deletes ChromaDB, BM25, screenshots, audio, and the session log.
+- **One-command nuke.** `ghost purge` (or the Danger Zone button in Settings) deletes ChromaDB, BM25, screenshots, audio, and the session log.
 - **No telemetry.** ChromaDB anonymized telemetry is disabled at client init.
 
 ---
@@ -380,7 +413,7 @@ Check that `source ".../zsh/ghost_logger.zsh"` is in `~/.zshrc`, then:
 
 ```bash
 exec zsh -l
-echo $GHOST_LOG_FILE        # should print ~/.ghost_logs/session.log
+echo $GHOST_LOG_FILE        # should print <project>/.ghost_data/logs/session.log
 ```
 </details>
 
@@ -394,8 +427,11 @@ macOS requires Screen Recording permission for `screencapture`:
 <details>
 <summary><b>Whisper import fails</b></summary>
 
+setuptools 82+ breaks the openai-whisper build. Pin it first:
+
 ```bash
-pip install openai-whisper
+pip install "setuptools<82"
+pip install openai-whisper==20231117
 brew install ffmpeg
 ```
 </details>
@@ -418,7 +454,7 @@ self.device = "cpu"
 - [x] **Phase 1 — Foundation:** Zsh hooks, FastAPI scaffold, MiniLM embeddings, basic search
 - [x] **Phase 2 — Multimodal:** Screenshot trigger, moondream vision, Whisper audio
 - [x] **Phase 3 — Intelligence:** Hybrid search (vector + BM25 + RRF), Fix-It with few-shot context
-- [x] **Phase 4 — Dashboard:** Timeline, ⌘K search, SSE Fix-It modal, settings
+- [x] **Phase 4 — Dashboard:** Next.js 14 App Router · Timeline, ⌘K search, SSE Fix-It modal, settings page
 - [ ] **Phase 5 — Polish:** Network monitor panel, exclusion-rule UI, `brew install ghost-coder`
 - [ ] **Future:** Project-scoped memory, optional Linux support, MCP server bridge
 

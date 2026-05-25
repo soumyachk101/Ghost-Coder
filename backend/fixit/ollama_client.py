@@ -3,10 +3,12 @@ import json
 import logging
 from typing import AsyncGenerator, Optional
 
+from config import CONFIG
+
 logger = logging.getLogger("ghost-coder.fixit")
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-DEFAULT_MODEL = "deepseek-coder-v2"
+OLLAMA_URL = CONFIG["ollama_base_url"] + "/api/generate"
+DEFAULT_MODEL = CONFIG["fixit_model"]
 
 
 async def stream_ollama(prompt: str, model: str = DEFAULT_MODEL) -> AsyncGenerator[str, None]:

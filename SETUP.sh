@@ -9,9 +9,15 @@ bash ./scripts/setup_dirs.sh
 # 2. Install Python dependencies
 echo "🐍 Installing Python dependencies..."
 cd backend
-python3 -m pip install --upgrade pip setuptools wheel
+python3 -m pip install --upgrade pip wheel "setuptools<82"
 python3 -m pip install numpy==1.26.4
 python3 -m pip install -r requirements.txt
+cd ..
+
+# 3. Install Node.js dependencies (Next.js frontend)
+echo "📦 Installing Node.js dependencies..."
+cd frontend
+npm install
 cd ..
 
 # 3. Pull Ollama models

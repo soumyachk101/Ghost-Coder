@@ -4,12 +4,14 @@ from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 import logging
 
+from config import CONFIG
+
 logger = logging.getLogger("ghost-coder.search")
 
 class BM25Index:
     def __init__(self, index_path: Optional[Path] = None):
         if index_path is None:
-            index_path = Path.home() / ".ghost_coder" / "bm25_index.pkl"
+            index_path = Path(CONFIG["bm25_path"])
         
         self.index_path = index_path
         self.doc_ids: List[str] = []

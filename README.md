@@ -462,7 +462,9 @@ self.device = "cpu"
 
 ## 🤝 Contributing
 
-Contributions welcome — especially:
+Contributions welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+
+We are especially looking for:
 
 - Linux / WSL2 capture path (drop-in for `screencapture`)
 - Alternative embedders (BGE-small, GTE-small benchmarks)
@@ -472,7 +474,7 @@ Contributions welcome — especially:
 ```bash
 git checkout -b feature/your-feature
 # ... hack ...
-pytest backend/tests        # tests coming soon
+pytest backend/tests
 git commit -m "feat: your feature"
 ```
 
